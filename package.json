@@ -1,0 +1,13 @@
+{
+  "name": "chimefall",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A kinetic music box for the browser",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
