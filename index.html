@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Draw strings, drop light and turn gravity into music. A four-bar kinetic music box with offline WAV and MIDI export.">
+  <title>Chimefall • Kinetic music box</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="score.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="studio.js" defer></script>
+  <script src="stage.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.6a2.7 2.7 0 1 1 4.1 2.2c-.9.5-1.4.7-1.4 2m0 3h.01"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.75"/><circle cx="17.5" cy="5" r="2.75"/><circle cx="17.5" cy="19" r="2.75"/><path d="m8.5 10.5 6.5-4m-6.5 7 6.5 4"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="i-draw" viewBox="0 0 24 24"><path d="M7 17 17 7"/><circle cx="5" cy="19" r="2.6"/><circle cx="19" cy="5" r="2.6"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><circle cx="12" cy="16" r="5"/><path d="M12 2v5m-4-2v3m8-5v5"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="m3 12 3-3m-3 3 3 3m15-3-3-3m3 3-3 3M3 12h18M12 3v18m0-18L9 6m3-3 3 3m-3 15-3-3m3 3 3-3"/></symbol>
+    <symbol id="i-erase" viewBox="0 0 24 24"><path d="m4 16 9.9-11a1.6 1.6 0 0 1 2.3 0l4 3.7a1.6 1.6 0 0 1 0 2.4L12 20H7.9L4 16Zm4-4 6.6 6.1M10 20h11"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5m4-5H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-9 0 1 14h10l1-14m-8 4v6m4-6v6"/></symbol>
+    <symbol id="i-trace" viewBox="0 0 24 24"><path stroke-dasharray="2 3" d="M2 16C4 1 12 1 14 16c1-9 7-9 8 0"/><path d="M9 19h10"/></symbol>
+    <symbol id="i-adjust" viewBox="0 0 24 24"><path d="M3 7h8m5 0h5M3 17h4m5 0h9"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4.8v14.4c0 1.1.8 1.45 1.7.9l12-7.2a1 1 0 0 0 0-1.8l-12-7.2C6.8 3.35 6 3.7 6 4.8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h3v16H6zm9 0h3v16h-3z"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M5 5v14m14 0L9 12l10-7z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m2.5-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m-5 0 5-5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H5a2 2 0 0 0-2 2v10h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.25 8.25 0 1 1 1 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l4.6-1L20 7.6 16.4 4 5 15.4zm10-13 3 3"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 10h.1M12 10h.1M17 10h.1M8 15h8"/></symbol>
+  </svg>
+
+  <header class="mast">
+    <div class="brand"><img src="mark.svg" alt="" width="36" height="36"><h1>Chimefall</h1></div>
+    <div class="scene-controls">
+      <button class="icon" id="prev" aria-label="Previous scene" title="Previous scene"><svg><use href="#i-left"/></svg></button>
+      <button id="scene" aria-label="Choose a scene" aria-haspopup="dialog">
+        <span id="sceneName">Afterglow</span><svg><use href="#i-down"/></svg>
+      </button>
+      <button class="icon" id="next" aria-label="Next scene" title="Next scene"><svg><use href="#i-right"/></svg></button>
+    </div>
+    <nav aria-label="Project">
+      <button class="head-btn" id="guide" aria-label="Guide" title="Guide (?)"><svg><use href="#i-help"/></svg><span>Guide</span></button>
+      <button class="head-btn" id="share" aria-label="Share or open a score" title="Share or open"><svg><use href="#i-share"/></svg><span>Share</span></button>
+      <button class="head-btn solid" id="export" aria-label="Export" title="Export"><svg><use href="#i-export"/></svg><span>Export</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="tools" role="group" aria-label="Edit your scene">
+      <div class="tool-group" id="tools">
+        <button data-tool="draw" aria-pressed="true" title="Draw a string (D)"><svg><use href="#i-draw"/></svg>Draw</button>
+        <button data-tool="drop" aria-pressed="false" title="Add a repeating drop (B)"><svg><use href="#i-drop"/></svg>Drop</button>
+        <button data-tool="move" aria-pressed="false" title="Select or move (V)"><svg><use href="#i-move"/></svg>Move</button>
+        <button data-tool="erase" aria-pressed="false" title="Erase (E)"><svg><use href="#i-erase"/></svg>Erase</button>
+      </div>
+      <div class="tool-group secondary">
+        <button class="icon" id="undo" title="Undo (Ctrl / Cmd + Z)" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button>
+        <button class="icon" id="redo" title="Redo (Ctrl / Cmd + Shift + Z)" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button>
+        <button class="icon" id="clear" title="Clear scene" aria-label="Clear scene"><svg><use href="#i-trash"/></svg></button>
+      </div>
+      <button id="tune" aria-expanded="false" aria-controls="inspector" title="Instrument controls"><svg><use href="#i-adjust"/></svg>Tune</button>
+    </div>
+
+    <div class="stage">
+      <canvas id="board" role="img" aria-label="Kinetic score" aria-describedby="hint positionText" tabindex="0">
+        Use the object selector to edit your scene with the keyboard.
+      </canvas>
+      <span id="positionText" class="screen-reader" aria-live="polite"></span>
+    </div>
+    <div class="under">
+      <span id="hint">Drag to draw a string. Tap a string to tune it.</span>
+      <button id="traces" aria-pressed="true" title="Toggle flight paths (T)" aria-label="Show flight paths"><svg><use href="#i-trace"/></svg><span>Paths</span></button>
+    </div>
+
+    <aside id="inspector" aria-label="Instrument controls">
+      <div class="aside-top"><h2>Instrument</h2><button class="icon" id="closeTune" aria-label="Close instrument controls"><svg><use href="#i-close"/></svg></button></div>
+      <section>
+        <div class="eyebrow">Material</div>
+        <div id="voices" role="group" aria-label="Material">
+          <button data-voice="0" aria-pressed="true">
+            <svg viewBox="0 0 48 32"><path d="M7 16 17 4h14l10 12-17 13L7 16Zm0 0h34M17 4l7 25L31 4M17 16l7-12 7 12"/></svg>Crystal
+          </button>
+          <button data-voice="1" aria-pressed="false">
+            <svg viewBox="0 0 48 32"><path d="M6 12Q16 1 24 10T42 8M6 18Q16 7 24 16T42 14M6 24Q16 13 24 22T42 20"/></svg>Velvet
+          </button>
+          <button data-voice="2" aria-pressed="false">
+            <svg viewBox="0 0 48 32"><ellipse cx="18" cy="16" rx="10" ry="12"/><ellipse cx="24" cy="16" rx="10" ry="12"/><ellipse cx="30" cy="16" rx="10" ry="12"/></svg>Copper
+          </button>
+        </div>
+        <div class="row scale-row"><label for="scale">Scale</label><div class="select-wrap"><select id="scale"></select><svg><use href="#i-down"/></svg></div></div>
+      </section>
+
+      <section class="sliders">
+        <div class="row"><label for="tempo">Tempo</label><output for="tempo" id="tempoText">84 BPM</output></div>
+        <input id="tempo" type="range" min="48" max="160" value="84">
+        <div class="row"><label for="gravity">Gravity</label><output for="gravity" id="gravityText">100%</output></div>
+        <input id="gravity" type="range" min="50" max="160" value="100">
+      </section>
+
+      <section id="objectPanel">
+        <div class="row"><label class="eyebrow" for="object">Selection</label>
+          <div class="inline">
+            <button class="icon" id="insertString" title="Insert a string" aria-label="Insert a string"><svg><use href="#i-draw"/></svg></button>
+            <button class="icon" id="insertSource" title="Insert a drop" aria-label="Insert a drop"><svg><use href="#i-drop"/></svg></button>
+          </div>
+        </div>
+        <div class="select-wrap object-select"><select id="object"></select><svg><use href="#i-down"/></svg></div>
+        <p id="emptyHelp">Select a string to tune its note or a drop to change its rhythm.</p>
+        <div id="selectedTools" hidden>
+          <div class="row stepper">
+            <span id="parameter">Pitch</span>
+            <div class="inline">
+              <button class="icon" id="less" aria-label="Decrease pitch"><svg><use href="#i-minus"/></svg></button>
+              <output id="parameterText"></output>
+              <button class="icon" id="more" aria-label="Increase pitch"><svg><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+          <div id="offsetRow" hidden>
+            <div class="row"><label for="offset">Offset</label><output for="offset" id="offsetText"></output></div>
+            <input type="range" min="0" max="15" id="offset">
+          </div>
+          <div class="row select-actions">
+            <button id="focusObject" title="Use arrows to move, or Shift + arrows to tilt"><svg><use href="#i-pad"/></svg>Position</button>
+            <button id="remove"><svg><use href="#i-trash"/></svg>Delete</button>
+          </div>
+        </div>
+      </section>
+      <button id="reset"><svg><use href="#i-reset"/></svg>Reset scene</button>
+    </aside>
+  </main>
+
+  <footer aria-label="Playback">
+    <button id="play" aria-label="Play" title="Play or pause (Space)">
+      <svg><use href="#i-play"/></svg><span>Play</span>
+    </button>
+    <button class="icon" id="restart" aria-label="Return to start" title="Return to start (R)"><svg><use href="#i-restart"/></svg></button>
+    <div class="timeline">
+      <canvas id="track" aria-hidden="true"></canvas>
+      <input id="seek" type="range" min="0" max="1599" step="1" value="0" aria-label="Seek within four bars">
+    </div>
+    <output id="bar" aria-label="Bar and beat" aria-live="off">1.1</output>
+    <div class="volume">
+      <button id="mute" class="icon" title="Mute (M)" aria-label="Mute"><svg><use href="#i-sound"/></svg></button>
+      <input id="volume" type="range" min="0" max="100" value="78" aria-label="Playback volume">
+    </div>
+  </footer>
+
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="dialog-head"><h2 id="modalTitle"></h2>
+      <button class="icon" id="close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="modalBody"></div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Chimefall needs JavaScript to play the score.</noscript>
+</body>
+</html>

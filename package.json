@@ -5,7 +5,8 @@
   "description": "A kinetic music box for the browser",
   "type": "commonjs",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node tools/pack.js"
   },
   "engines": {
     "node": ">=20"
