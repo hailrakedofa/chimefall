@@ -19,6 +19,7 @@
 
 * { box-sizing: border-box; }
 [hidden], .symbols { display: none !important; }
+.screen-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 body {
   display: grid;
   grid-template-rows: 75px minmax(0, 1fr) 88px;
@@ -214,7 +215,8 @@ dialog {
 dialog::backdrop { background: #08080fbd; backdrop-filter: blur(6px); }
 .dialog-head { margin-bottom: 18px; }
 h2 { color: var(--ink); font: 500 29px/1.15 var(--serif); letter-spacing: -1px; }
-#modalBody { display: grid; gap: 12px; }
+#modalBody { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+#modalBody > * { min-width: 0; }
 #modalBody p { line-height: 1.55; color: #c7c7d2; }
 #modalBody p.small, #modalBody small { color: var(--dim); font-size: 12px; }
 #modalBody button:not(.icon) { border: 1px solid #383a49; height: 42px; }
@@ -233,6 +235,8 @@ h2 { color: var(--ink); font: 500 29px/1.15 var(--serif); letter-spacing: -1px; 
 #modalBody .tips strong { color: #ffad89; }
 #modalBody .error { margin: 0; font-size: 13px; color: #ffb49a; }
 #modalBody .error:empty { display: none; }
+#shareName { overflow-wrap: anywhere; }
+#rename { flex-shrink: 0; }
 #modalBody hr { width: 100%; height: 1px; background: var(--edge); border: none; margin: 3px 0; }
 #toast {
   position: fixed; z-index: 9; inset: auto auto 112px 50%; transform: translate(-50%, 8px);
@@ -273,14 +277,21 @@ noscript { position: fixed; inset: 40% 0 auto; background: var(--ground); color:
   .tools { justify-content: flex-start; padding-block: 10px 2px; }
   #tune { display: inline-flex; color: var(--accent); border: 1px solid var(--edge); margin-left: auto; }
   #tune[aria-expanded=true] { color: #ffc6a8; background: #3c2827; }
-  .aside-top { display: flex; margin-bottom: 15px; }
+  .aside-top {
+    display: flex; position: sticky; top: -12px; z-index: 2; min-height: 50px;
+    margin: -6px 0 10px; background: #15161d;
+  }
   aside {
     display: none; position: absolute; z-index: 2; top: 54px; right: 10px;
     width: min(320px, calc(100vw - 20px)); max-height: calc(100% - 56px);
-    padding: 16px 18px; border: 1px solid #41424f; border-radius: 14px;
+    padding: 12px 18px; border: 1px solid #41424f; border-radius: 14px;
     box-shadow: 0 16px 60px #0009;
+    overscroll-behavior: contain; --gap: 13px;
   }
   aside.open { display: flex; }
+  #voices { margin: 9px 0 12px; }
+  #voices button { height: 64px; }
+  .sliders input + .row { margin-top: 7px; }
   #toast { bottom: 92px; }
   .under { padding-bottom: 5px; }
   footer { padding-bottom: env(safe-area-inset-bottom); gap: 9px; }
@@ -312,6 +323,7 @@ noscript { position: fixed; inset: 40% 0 auto; background: var(--ground); color:
   #play { width: 85px; font-size: 14px; gap: 5px; }
   footer button.icon { min-width: 34px; width: 34px; }
   dialog { padding: 18px; }
+  #modalBody .group button { font-size: 12px; padding-inline: 7px; }
 }
 @media (max-width: 490px) {
   main { grid-template-rows: 65px minmax(0,1fr) 46px; }
@@ -330,8 +342,15 @@ noscript { position: fixed; inset: 40% 0 auto; background: var(--ground); color:
   nav .solid span { display: none; }
   nav .solid { padding: 0; }
 }
-@media (max-height: 480px) and (min-width: 626px) {
-  body { min-height: 325px; grid-template-rows: 47px minmax(0,1fr) 52px; }
+@media (min-width: 626px) and (max-width: 1040px), (min-width: 491px) and (max-height: 480px) {
+  .mast { display: flex; justify-content: space-between; gap: 5px; padding-bottom: 0; }
+  .brand, nav, .scene-controls .icon { flex-shrink: 0; }
+  .scene-controls { position: static; transform: none; border: none; gap: 0; min-width: 0; }
+  #scene { min-width: 0; }
+  #sceneName { max-width: 26vw; }
+}
+@media (max-height: 480px) and (min-width: 491px) {
+  body { min-height: 320px; grid-template-rows: 47px minmax(0,1fr) 52px; }
   main { grid-template-rows: 43px minmax(0,1fr) 30px; }
   .tools { padding-block: 2px; }
   .under { padding-block: 0; }
@@ -339,6 +358,15 @@ noscript { position: fixed; inset: 40% 0 auto; background: var(--ground); color:
   .timeline { height: 42px; }
   #track { height: 38px; top: 2px; }
   aside { top: 43px; max-height: calc(100% - 44px); }
+}
+@media (max-height: 480px) and (min-width:491px) and (max-width: 625px) {
+  nav .solid span { display: none; }
+  nav .solid { padding: 0; }
+  h1 { font-size: 24px; }
+  .brand img { width: 24px; height: 24px; }
+  #scene { padding-inline: 6px; }
+  #sceneName { max-width: 18vw; }
+  .scene-controls .icon { min-width: 26px; width: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0s !important; }

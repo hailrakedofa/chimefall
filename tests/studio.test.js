@@ -49,6 +49,23 @@ test('the editor enforces limits before committing a scene', () => {
   assert.throws(() => M.addDrop(s, { x: 90, y: 100 }), /8 drops/);
 });
 
+test('undo returns to the correct reset point, even after renaming or importing', () => {
+  const h = new M.History(S.preset(0));
+  h.record({ ...h.score, name: 'New sketch', gravity: 50 });
+  const other = { ...S.preset(1), name: 'From a friend', bpm: 117 };
+  h.record(other, '', other);
+  h.record({ ...h.score, bpm: 99 });
+  h.travel();
+  assert.deepEqual(h.origin, other);
+  h.travel();
+  assert.equal(h.score.name, 'New sketch');
+  assert.deepEqual(h.origin, S.preset(0));
+  h.travel(true);
+  assert.deepEqual(h.origin, other);
+  other.bpm = 82;
+  assert.equal(h.origin.bpm, 117);
+});
+
 test('seeded edits retain a portable score and never move unrelated objects', () => {
   let seed = 471;
   const rnd = n => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n);

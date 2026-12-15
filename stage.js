@@ -92,6 +92,7 @@
     }
     set(plan) {
       this.plan = plan;
+      this.draft = null;
       this.flashes.length = 0;
       this.cache();
     }
@@ -163,6 +164,38 @@
       this.flashes.push({ string: index, x: (x1 + x2) / 2, y: (y1 + y2) / 2,
         strength: 0.84, started: performance.now() });
       if (this.flashes.length > 8) this.flashes.shift();
+    }
+    // Let a player aim for a second or third string before committing. A draft
+    // is compiled once per pointer position and never touches the audio clock.
+    prediction(ghost) {
+      if (this.draft !== ghost) {
+        this.draft = ghost;
+        const test = S.compile(ghost.score);
+        this.changed = test.paths.map((path, i) => {
+          const past = this.plan.paths[i];
+          if (!past || !M.line(ghost.id) && ghost.id === 'b' + i) return { path, i };
+          const differs = path.hits.length !== past.hits.length || path.hits.some((p, n) => {
+            const q = past.hits[n];
+            return q.string !== p.string || q.age !== p.age || q.x !== p.x || q.y !== p.y;
+          });
+          return differs ? { path, i } : null;
+        }).filter(Boolean);
+      }
+      const c = this.c;
+      c.save();
+      for (const { path, i } of this.changed) {
+        this.path(c, path, 0, path.duration);
+        c.strokeStyle = palette[i] + '58';
+        c.lineWidth = 5 * this.size; c.stroke();
+        c.setLineDash([4, 5]); c.strokeStyle = '#fff9eb';
+        c.lineWidth = 1.3; c.stroke(); c.setLineDash([]);
+        for (const hit of path.hits) {
+          const [x, y] = this.xy(hit.x, hit.y);
+          ring(c, x, y, 7 * this.size, '#fff9eb', 1.5);
+          dot(c, x, y, 3 * this.size, palette[i]);
+        }
+      }
+      c.restore();
     }
     paint(beat, selected, ghost, time) {
       const { c, width, height, size, plan: { score, paths, events } } = this;
@@ -241,10 +274,11 @@
         c.globalAlpha = 1;
       }
       if (ghost) {
+        if (this.traces) this.prediction(ghost);
         const o = M.item(ghost.score, ghost.id);
         if (M.line(ghost.id)) this.string(o, true, true, null);
         else this.emitter(...this.xy(o[0], o[1]), palette[Number(ghost.id.slice(1))], true, true);
-      }
+      } else this.draft = null;
       if (!score.strings.length && !ghost) {
         c.font = 'italic ' + clamp(width / 16, 24, 40) + 'px Georgia, serif';
         c.textAlign = 'center'; c.fillStyle = '#ede9e4';

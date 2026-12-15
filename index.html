@@ -79,9 +79,10 @@
     </div>
 
     <div class="stage">
-      <canvas id="board" role="img" aria-label="Kinetic score" aria-describedby="hint" tabindex="0">
+      <canvas id="board" role="img" aria-label="Kinetic score" aria-describedby="hint positionText" tabindex="0">
         Use the object selector to edit your scene with the keyboard.
       </canvas>
+      <span id="positionText" class="screen-reader" aria-live="polite"></span>
     </div>
     <div class="under">
       <span id="hint">Drag to draw a string. Tap a string to tune it.</span>
@@ -154,7 +155,7 @@
       <canvas id="track" aria-hidden="true"></canvas>
       <input id="seek" type="range" min="0" max="1599" step="1" value="0" aria-label="Seek within four bars">
     </div>
-    <output id="bar" aria-label="Bar and beat">1.1</output>
+    <output id="bar" aria-label="Bar and beat" aria-live="off">1.1</output>
     <div class="volume">
       <button id="mute" class="icon" title="Mute (M)" aria-label="Mute"><svg><use href="#i-sound"/></svg></button>
       <input id="volume" type="range" min="0" max="100" value="78" aria-label="Playback volume">

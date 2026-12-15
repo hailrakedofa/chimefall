@@ -14,20 +14,23 @@
     move: 'Drag a string, an endpoint, or a drop to move it.',
     erase: 'Tap a string or a drop to erase it.'
   };
-  let tool = 'draw', startIndex = 0, gesture = null, ghost = null;
+  let tool = 'draw', gesture = null, ghost = null;
   let toastTimeout, animation, masterVolume = 0.78;
   let firstMessage = '';
-  let initial = S.preset(0);
+  let initial = S.preset(0), origin = initial;
   try {
     const last = localStorage.getItem(storageKey);
-    if (last) initial = S.decode(last);
+    if (last) {
+      const [snapshot, baseline] = last.split('.');
+      initial = S.decode(snapshot);
+      origin = baseline ? S.decode(baseline) : initial;
+    }
   } catch { firstMessage = 'Local saving is unavailable. Use Share to keep a copy.'; }
   if (location.hash.startsWith(fragment)) {
-    try { initial = S.decode(location.hash.slice(fragment.length)); }
+    try { origin = initial = S.decode(location.hash.slice(fragment.length)); }
     catch (error) { firstMessage = error.message; }
   }
-  for (let i = 0; i < S.presetCount; i++) if (initial.name === S.preset(i).name) startIndex = i;
-  const history = new M.History(initial);
+  const history = new M.History(initial, origin);
   const player = new M.Player(S.compile(initial));
   const stage = new ChimeStage.Stage(board, $('track'));
   stage.set(player.compiled);
@@ -58,8 +61,12 @@
     $('selectedTools').hidden = !obj;
     $('object').value = id;
     $('hint').textContent = id
-      ? (mobile.matches ? 'Open Tune to edit. Drag to move.' : 'Arrows move. Shift + arrows adjust a string end.')
+      ? (mobile.matches ? 'Open Tune to edit. Drag to move.'
+          : isString ? 'Arrows move. Shift + arrows adjust a string end.' : 'Arrows move. Change the interval or offset to shift the rhythm.')
       : tips[tool];
+    $('positionText').textContent = obj ? (isString
+      ? 'String from ' + obj[0] + ', ' + obj[1] + ' to ' + obj[2] + ', ' + obj[3]
+      : 'Drop at ' + obj[0] + ', ' + obj[1]) : '';
     if (!obj) return;
     $('parameter').textContent = isString ? 'Pitch' : 'Every';
     $('parameterText').textContent = isString ? S.label(S.midi(s.scale, obj[4])) : obj[2] + ' beats';
@@ -108,8 +115,11 @@
     const beat = player.beat;
     stage.paint(beat, history.selected, ghost, performance.now());
     const current = (Math.floor(beat / 4) + 1) + '.' + (Math.floor(beat % 4) + 1);
+    const [bar, pulse] = current.split('.');
     if ($('bar').textContent !== current) $('bar').textContent = current;
-    if (document.activeElement !== $('seek') || player.playing) $('seek').value = Math.floor(beat * 100);
+    const description = 'Bar ' + bar + ', beat ' + pulse;
+    if ($('seek').getAttribute('aria-valuetext') !== description) $('seek').setAttribute('aria-valuetext', description);
+    $('seek').value = Math.floor(beat * 100 + 1e-7);
     if (player.playing || stage.flashes.length) paint();
   }
   function paint() { if (!animation) animation = requestAnimationFrame(frame); }
@@ -122,7 +132,7 @@
     }
   }
   function save() {
-    try { localStorage.setItem(storageKey, S.encode(history.score)); }
+    try { localStorage.setItem(storageKey, S.encode(history.score) + '.' + S.encode(history.origin)); }
     catch { toast('Local saving is unavailable. Use Share to keep a copy.'); }
     // A shared link is a snapshot, not a permanent override on refresh.
     if (location.hash.startsWith(fragment)) {
@@ -133,6 +143,7 @@
     gesture = ghost = null;
     stage.hover = '';
     const plan = S.compile(history.score);
+    if (!plan.events.length) player.pause();
     stage.set(plan);
     audio(() => player.load(plan));
     save();
@@ -175,17 +186,27 @@
   function travel(forward) {
     if (history.travel(forward)) refresh();
   }
-  function changeScene(next, n) {
-    if (Number.isInteger(n)) startIndex = S.mod(n, S.presetCount);
-    history.record(next, '');
+  function changeScene(next) {
+    history.record(next, '', next);
     setTool('draw');
     player.seek(0);
     refresh();
   }
-  function choose(n) { changeScene(S.preset(n), n); }
+  function choose(n) { changeScene(S.preset(n)); }
+  function cycle(direction) {
+    let current = direction < 0 ? S.presetCount : -1;
+    for (let i = 0; i < S.presetCount; i++) {
+      if (history.origin.name === S.preset(i).name) current = i;
+    }
+    choose(current + direction);
+  }
   function setPanel(open) {
     panel.classList.toggle('open', !!open && mobile.matches);
     $('tune').setAttribute('aria-expanded', panel.classList.contains('open'));
+    if (panel.classList.contains('open')) {
+      panel.scrollTop = history.selected ? panel.scrollHeight : 0;
+      $('closeTune').focus({ preventScroll: true });
+    }
   }
 
   // Keep an entire drag provisional. Only pointerup changes the score.
@@ -291,9 +312,9 @@
     refresh();
     toast('Scene cleared. Undo brings it back.');
   };
-  $('prev').onclick = () => choose(startIndex - 1);
-  $('next').onclick = () => choose(startIndex + 1);
-  $('reset').onclick = () => choose(startIndex);
+  $('prev').onclick = () => cycle(-1);
+  $('next').onclick = () => cycle(1);
+  $('reset').onclick = () => changeScene(history.origin);
   $('tune').onclick = () => setPanel(!panel.classList.contains('open'));
   $('closeTune').onclick = () => { setPanel(false); $('tune').focus(); };
   $('traces').onclick = () => {
@@ -345,7 +366,7 @@
   };
   $('focusObject').onclick = () => {
     setPanel(false); board.focus({ preventScroll: true });
-    toast('Arrow keys move. Shift adjusts the second endpoint.');
+    toast(M.line(history.selected) ? 'Arrow keys move. Shift adjusts the second endpoint.' : 'Use the arrow keys to move this drop.');
   };
   $('play').onclick = togglePlay;
   $('restart').onclick = returnToStart;
@@ -354,15 +375,18 @@
   $('seek').oninput = () => { audio(() => player.seek(Number($('seek').value) / 100)); paint(); };
 
   document.addEventListener('keydown', e => {
-    if (modal.open || e.altKey || e.isComposing || e.target.matches('input,select,textarea')) return;
+    if (modal.open || e.altKey || e.isComposing) return;
     const k = e.key.toLowerCase();
+    if (k === 'escape' && panel.classList.contains('open')) {
+      setPanel(false); $('tune').focus(); return;
+    }
+    if (e.target.matches('input,select,textarea')) return;
     if (e.metaKey || e.ctrlKey) {
       if (k === 'z' || k === 'y') { e.preventDefault(); travel(e.shiftKey || k === 'y'); }
       return;
     }
     if (k === 'escape') {
-      if (panel.classList.contains('open')) { setPanel(false); $('tune').focus(); }
-      else { cancelGesture(); select(''); }
+      cancelGesture(); select('');
       return;
     }
     if (e.repeat && !k.startsWith('arrow')) return;
@@ -413,7 +437,7 @@
   };
   $('guide').onclick = () => dialog('Play with gravity', `
     <div class="tips">
-      <p><strong>01 · Play</strong> starts a four-bar loop. Each marble makes a note when it hits a string. Scrub the strip at the bottom to hear any moment.</p>
+      <p><strong>01 · Play</strong> starts a four-bar loop. Each marble makes a note when it hits a string. Drag across the strip at the bottom to pick up at any moment.</p>
       <p><strong>02 · Draw</strong> a line on the board. Higher strings start with higher notes. Drag the ends to change the angle and send a marble somewhere new.</p>
       <p><strong>03 · Drop</strong> adds a repeating source. The release starts at the nearest sixteenth note. Tap a source to change its repeat interval and offset.</p>
       <p><strong>04 · Tune</strong> a string by selecting it and adjusting Pitch. On a small screen, tap Tune to open the controls. Use Export for WAV or MIDI, Share for editable music.</p>
@@ -454,7 +478,13 @@
         showShare();
       } catch { $('nameError').textContent = 'Start with an English letter or number and use simple punctuation.'; }
     };
-    $('newName').onkeydown = e => { if (e.key === 'Enter') $('saveName').click(); };
+    $('newName').onkeydown = e => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      // The share view restores focus to Close. Don't let the same Enter
+      // activate that button and immediately dismiss the new view.
+      e.preventDefault();
+      $('saveName').click();
+    };
   }
   function showShare() {
     const onWeb = /^https?:$/.test(location.protocol);

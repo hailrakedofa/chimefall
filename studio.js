@@ -18,16 +18,19 @@
   ];
 
   class History {
-    constructor(score) {
+    constructor(score, origin = score) {
       this.score = S.validate(score);
+      this.origin = S.validate(origin);
       this.selected = '';
       this.past = [];
       this.future = [];
     }
-    get current() { return { score: this.score, selected: this.selected }; }
-    record(next, selected = this.selected) {
+    get current() { return { score: this.score, selected: this.selected, origin: this.origin }; }
+    record(next, selected = this.selected, origin = this.origin) {
       const score = S.validate(next);
-      if (JSON.stringify(score) === JSON.stringify(this.score)) {
+      const baseline = origin === this.origin ? origin : S.validate(origin);
+      if (JSON.stringify(score) === JSON.stringify(this.score)
+        && (baseline === this.origin || JSON.stringify(baseline) === JSON.stringify(this.origin))) {
         this.selected = selected;
         return false;
       }
@@ -35,6 +38,7 @@
       if (this.past.length > 70) this.past.shift();
       this.future.length = 0;
       this.score = score;
+      this.origin = baseline;
       this.selected = item(score, selected) ? selected : '';
       return true;
     }
@@ -44,6 +48,7 @@
       (forward ? this.past : this.future).push(this.current);
       const old = queue.pop();
       this.score = old.score;
+      this.origin = old.origin;
       this.selected = old.selected;
       return true;
     }
