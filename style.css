@@ -22,6 +22,7 @@
 .screen-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 body {
   display: grid;
+  grid-template-columns: minmax(0,1fr);
   grid-template-rows: 75px minmax(0, 1fr) 88px;
   margin: 0 auto;
   height: 100vh;
@@ -347,7 +348,7 @@ noscript { position: fixed; inset: 40% 0 auto; background: var(--ground); color:
   .brand, nav, .scene-controls .icon { flex-shrink: 0; }
   .scene-controls { position: static; transform: none; border: none; gap: 0; min-width: 0; }
   #scene { min-width: 0; }
-  #sceneName { max-width: 26vw; }
+  #sceneName { max-width: min(26vw, calc(100vw - 500px)); }
 }
 @media (max-height: 480px) and (min-width: 491px) {
   body { min-height: 320px; grid-template-rows: 47px minmax(0,1fr) 52px; }
