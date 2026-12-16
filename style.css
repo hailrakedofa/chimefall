@@ -231,6 +231,10 @@ h2 { color: var(--ink); font: 500 29px/1.15 var(--serif); letter-spacing: -1px; 
 #modalBody textarea.text-input { padding-block: 10px; min-height: 90px; resize: vertical; font-size: 13px; line-height: 1.5; font-family: var(--mono); }
 #modalBody .group { display: flex; gap: 8px; }
 #modalBody .group button { flex: 1; }
+#sceneList { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+#sceneList .option span { min-width: 0; overflow-wrap: anywhere; }
+#sceneList .mini { flex-shrink: 0; }
+#modalBody .scene-switch button[aria-pressed=true] { color: #ffab89; border-color: #f3956caa; background: #3c2827; }
 #modalBody .tips { display: grid; gap: 12px; }
 #modalBody .tips p { font-size: 13.5px; }
 #modalBody .tips strong { color: #ffad89; }
@@ -333,6 +337,11 @@ noscript { position: fixed; inset: 40% 0 auto; background: var(--ground); color:
   #tools button svg, .secondary button.icon svg { width: 17px; height: 17px; }
   #tune { flex-direction: column; height: 46px; font-size: 11px; padding-inline: 10px; }
   aside { top: 65px; max-height: calc(100% - 66px); }
+}
+@media (max-width: 390px) {
+  #modalBody #sceneList .option { padding: 9px; gap: 8px; }
+  #sceneList .mini { width: 54px; height: 33px; }
+  #sceneList .option > svg { width: 15px; }
 }
 @media (max-width: 357px) {
   .tools { padding-inline: 5px; }

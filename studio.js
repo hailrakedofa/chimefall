@@ -17,6 +17,9 @@
     clamp(Math.round(y), 20, H - 20)
   ];
 
+  const MAX_DRAFTS = 4;
+  const starters = new Set(Array.from({ length: S.presetCount }, (_, i) => S.encode(S.preset(i))));
+
   class History {
     constructor(score, origin = score) {
       this.score = S.validate(score);
@@ -24,9 +27,44 @@
       this.selected = '';
       this.past = [];
       this.future = [];
+      this.drafts = [];
     }
+    // The first score/reset pair stays readable by v1. Extras are browser-only:
+    // neither score exports nor share codes include other drafts or undo history.
+    serialize() {
+      return [this.current, ...this.drafts]
+        .map(({ score, origin }) => S.encode(score) + '.' + S.encode(origin)).join('.');
+    }
+    static restore(raw) {
+      const parts = raw.split('.', 2 + MAX_DRAFTS * 2);
+      const current = S.decode(parts[0]);
+      const history = new History(current, parts[1] ? S.decode(parts[1]) : current);
+      for (let i = 2; i + 1 < parts.length; i += 2) {
+        try {
+          history.drafts.push({ score: S.decode(parts[i]), origin: S.decode(parts[i + 1]) });
+        } catch { /* One damaged backup must not hide the working scene. */ }
+      }
+      return history;
+    }
+    // Keep a recovery point only when leaving a scene, never per slider tick.
+    // Travel carries the same boundary in either direction, including after redo.
+    checkpoint(queue, incoming, switching) {
+      queue.push({ ...this.current, switching });
+      if (!switching) return;
+      const { score, origin } = this;
+      const leaving = S.encode(score), entering = S.encode(incoming);
+      this.drafts = this.drafts.filter(d => {
+        const key = S.encode(d.score);
+        return key !== leaving && key !== entering;
+      });
+      if (leaving !== entering && !starters.has(leaving) && (score.strings.length || score.sources.length)) {
+        this.drafts.unshift({ score, origin });
+        this.drafts.length = Math.min(this.drafts.length, MAX_DRAFTS);
+      }
+    }
+    replace(score, origin = score) { return this.record(score, '', origin, true); }
     get current() { return { score: this.score, selected: this.selected, origin: this.origin }; }
-    record(next, selected = this.selected, origin = this.origin) {
+    record(next, selected = this.selected, origin = this.origin, switching = false) {
       const score = S.validate(next);
       const baseline = origin === this.origin ? origin : S.validate(origin);
       if (JSON.stringify(score) === JSON.stringify(this.score)
@@ -34,7 +72,7 @@
         this.selected = selected;
         return false;
       }
-      this.past.push(this.current);
+      this.checkpoint(this.past, score, switching);
       if (this.past.length > 70) this.past.shift();
       this.future.length = 0;
       this.score = score;
@@ -45,8 +83,8 @@
     travel(forward = false) {
       const queue = forward ? this.future : this.past;
       if (!queue.length) return false;
-      (forward ? this.past : this.future).push(this.current);
       const old = queue.pop();
+      this.checkpoint(forward ? this.past : this.future, old.score, old.switching);
       this.score = old.score;
       this.origin = old.origin;
       this.selected = old.selected;
@@ -209,5 +247,5 @@
     }
   }
 
-  return { History, Player, key, line, item, point, draw, addDrop, move, remove, tune };
+  return { History, MAX_DRAFTS, Player, key, line, item, point, draw, addDrop, move, remove, tune };
 });
