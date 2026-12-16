@@ -37,10 +37,18 @@ Undo works across edits, clears, scene switches and imports.
 | An editable drawing | **Share → Save .chime**. Open the file later in **Share → Open score**. |
 | A quick handoff | **Share → Copy code**. On an HTTP(S) host you get a link instead; recipients need access to that same host. |
 
-The app attempts to remember the last edited score in this browser. Local file
-storage varies between browsers, so keep a `.chime` file for anything important.
-Only the current session keeps undo history. Codes and link fragments contain the
-title and drawing in plain, reversible form. Chimefall doesn't send them anywhere.
+**Switched scenes and lost your edits?** Click the scene title → **Recent drafts**.
+Choose a preview to reopen the drawing with its original reset point. When you
+switch, import, clear or reset a scene, Chimefall remembers up to four non-empty
+custom scenes, newest first. Untouched starter scenes don't take up slots.
+**Clear recent drafts** removes the backups, not the scene you're working on.
+
+The app saves the current scene and drafts only in this browser, when available.
+File storage varies between browsers, so keep a `.chime` file for anything
+important. If another tab has changed the autosave, save a file in the older
+tab before reloading it. Only the current session keeps undo history.
+Codes and link fragments contain only the current title and drawing in plain,
+reversible form, never your drafts. Chimefall doesn't send them anywhere.
 
 ## Keyboard
 

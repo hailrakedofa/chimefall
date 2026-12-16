@@ -259,6 +259,107 @@ def exchange(browser):
     print('PASS  renaming, import validation, actual WAV/MIDI/score downloads, simulated HTTPS link round trip')
 
 
+def recovery(browser):
+    for single in (False, True):
+        page = launch(browser, single=single)
+        page.click('#share')
+        page.click('#rename')
+        page.fill('#newName', 'Morning Window')
+        page.click('#saveName')
+        page.click('#close')
+        page.locator('#tempo').press('ArrowRight')
+        page.click('#insertString')
+        draft = stored(page)
+        page.click('#next')
+        page.reload()
+        expect(page.locator('#undo')).to_be_disabled()
+        expect(page.locator('#sceneName')).to_have_text('Looking Glass')
+        page.click('#share')
+        code = page.evaluate('ChimeScore.encode(ChimeScore.preset(1))')
+        assert page.input_value('#shareCode') == code
+        assert download(page, 'saveScore', '.chime').decode() == code
+        page.click('#close')
+        page.click('#scene')
+        page.get_by_role('button', name='Recent drafts (1)').press('Enter')
+        expect(page.locator('#drafts')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#sceneList strong')).to_have_text('Morning Window')
+        page.locator('#sceneList .option').press('Enter')
+        assert stored(page) == draft
+        play(page)
+        page.click('#reset')
+        expect(page.locator('#tempoText')).to_have_text('84 BPM')
+        page.reload()
+        page.click('#scene')
+        page.click('#drafts')
+        expect(page.locator('#sceneList strong')).to_have_text('Morning Window')
+        page.click('#clearDrafts')
+        page.click('#cancelClear')
+        expect(page.locator('#sceneList strong')).to_have_text('Morning Window')
+        page.click('#clearDrafts')
+        page.click('#confirmClear')
+        page.reload()
+        expect(page.locator('#sceneName')).to_have_text('Afterglow')
+        page.click('#scene')
+        expect(page.locator('#drafts')).to_have_count(0)
+        expect(page.locator('#sceneList .option')).to_have_count(4)
+        page.close()
+
+    # A fresh document at a shared URL must not silently replace local work.
+    page = launch(browser, web=True)
+    page.click('#insertString')
+    draft = stored(page)
+    before = page.evaluate("localStorage.getItem('chimefall.scene.v1')")
+    page.goto('https://chimefall.test/index.html#score=' + code)
+    expect(page.locator('#sceneName')).to_have_text('Looking Glass')
+    assert page.evaluate("localStorage.getItem('chimefall.scene.v1')") == before
+    page.locator('#tempo').press('ArrowRight')
+    page.reload()
+    page.click('#scene')
+    page.click('#drafts')
+    page.locator('#sceneList .option').click()
+    assert stored(page) == draft
+    page.close()
+
+    page = launch(browser, 320, 568, touch=True, storage=False)
+    page.tap('#share')
+    page.tap('#rename')
+    page.fill('#newName', 'W' * 30)
+    page.tap('#saveName')
+    page.tap('#close')
+    page.tap('#clear')
+    page.tap('#scene')
+    page.tap('#drafts')
+    width_check(page)
+    expect(page.locator('#sceneHint')).to_contain_text('Drafts stay in this tab only')
+    page.locator('#sceneList .option').tap()
+    expect(page.locator('#board')).to_have_attribute(
+        'aria-label', 'W' * 30 + ': 7 strings, 3 drops and 52 impacts in four bars.')
+    page.close()
+    # A stale tab may still edit and export, but must not clobber a newer session.
+    context = browser.new_context(offline=True)
+    old, new = context.new_page(), context.new_page()
+    for tab in (old, new):
+        tab.on('pageerror', lambda exc: problems.append(str(exc)))
+        tab.set_default_timeout(4500)
+        tab.goto((ROOT / 'index.html').as_uri())
+    new.click('#insertString')
+    new.click('#next')
+    autosave = "localStorage.getItem('chimefall.scene.v1')"
+    before = new.evaluate(autosave)
+    old.click('#insertSource')
+    expect(old.locator('#toast')).to_contain_text('Another tab')
+    assert old.evaluate(autosave) == before
+    old.click('#share')
+    exported = download(old, 'saveScore', '.chime').decode()
+    assert old.evaluate('code => ChimeScore.decode(code).sources.length', exported) == 4
+    old.reload()
+    old.click('#scene')
+    old.click('#drafts')
+    expect(old.locator('#sceneList .option')).to_have_count(1)
+    context.close()
+    print('PASS  keyboard and touch recovery, reset, private exports, shared links, clearing and competing tabs')
+
+
 def layouts(browser):
     sizes = [(320,568), (358,740), (390,844), (490,760), (491,740), (568,320), (626,640), (667,375),
              (768,1024), (800,400), (826,640), (1024,768), (1041,680), (1280,720), (1366,768)]
@@ -303,6 +404,7 @@ if __name__ == '__main__':
         print('Chromium', browser.version)
         desktop(browser)
         exchange(browser)
+        recovery(browser)
         layouts(browser)
         page = launch(browser, single=True, storage=False)
         play(page)

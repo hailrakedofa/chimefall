@@ -16,22 +16,20 @@
   };
   let tool = 'draw', gesture = null, ghost = null;
   let toastTimeout, animation, masterVolume = 0.78;
-  let firstMessage = '';
-  let initial = S.preset(0), origin = initial;
+  const unavailable = 'Local saving is unavailable. Use Share to keep a copy.';
+  let firstMessage = '', saveWarning = '', lastSaved = null;
+  let history = new M.History(S.preset(0));
   try {
-    const last = localStorage.getItem(storageKey);
-    if (last) {
-      const [snapshot, baseline] = last.split('.');
-      initial = S.decode(snapshot);
-      origin = baseline ? S.decode(baseline) : initial;
-    }
-  } catch { firstMessage = 'Local saving is unavailable. Use Share to keep a copy.'; }
+    lastSaved = localStorage.getItem(storageKey);
+    if (lastSaved) history = M.History.restore(lastSaved);
+  } catch { firstMessage = saveWarning = unavailable; }
   if (location.hash.startsWith(fragment)) {
-    try { origin = initial = S.decode(location.hash.slice(fragment.length)); }
+    // Don't overwrite local work just by following a link. The first edit
+    // will save both the new scene and the one it replaced.
+    try { history.replace(S.decode(location.hash.slice(fragment.length))); }
     catch (error) { firstMessage = error.message; }
   }
-  const history = new M.History(initial, origin);
-  const player = new M.Player(S.compile(initial));
+  const player = new M.Player(S.compile(history.score));
   const stage = new ChimeStage.Stage(board, $('track'));
   stage.set(player.compiled);
 
@@ -132,8 +130,18 @@
     }
   }
   function save() {
-    try { localStorage.setItem(storageKey, S.encode(history.score) + '.' + S.encode(history.origin)); }
-    catch { toast('Local saving is unavailable. Use Share to keep a copy.'); }
+    // An older tab must not replace a newer scene or resurrect cleared drafts.
+    try {
+      if (localStorage.getItem(storageKey) !== lastSaved) {
+        saveWarning = 'Another tab changed your autosave. Save a .chime file before reloading.';
+      } else {
+        const next = history.serialize();
+        localStorage.setItem(storageKey, next);
+        lastSaved = next;
+        saveWarning = '';
+      }
+    } catch { saveWarning = unavailable; }
+    if (saveWarning) { toast(saveWarning); return; }
     // A shared link is a snapshot, not a permanent override on refresh.
     if (location.hash.startsWith(fragment)) {
       try { window.history.replaceState(null, '', location.href.split('#')[0]); } catch { /* file: */ }
@@ -186,8 +194,8 @@
   function travel(forward) {
     if (history.travel(forward)) refresh();
   }
-  function changeScene(next) {
-    history.record(next, '', next);
+  function changeScene(next, origin = next) {
+    history.replace(next, origin);
     setTool('draw');
     player.seek(0);
     refresh();
@@ -305,12 +313,12 @@
   $('undo').onclick = () => travel(false);
   $('redo').onclick = () => travel(true);
   $('clear').onclick = () => {
-    history.record({ ...history.score, strings: [], sources: [] }, '');
+    history.replace({ ...history.score, strings: [], sources: [] }, history.origin);
     player.pause();
     returnToStart();
     setTool('draw');
     refresh();
-    toast('Scene cleared. Undo brings it back.');
+    toast(saveWarning || 'Scene cleared. Undo brings it back.');
   };
   $('prev').onclick = () => cycle(-1);
   $('next').onclick = () => cycle(1);
@@ -421,20 +429,61 @@
     if (e.target === modal && (e.clientX < r.left || e.clientX > r.right
       || e.clientY < r.top || e.clientY > r.bottom)) modal.close();
   });
-  $('scene').onclick = () => {
-    dialog('Choose a scene', '<p class="small">Each scene loops for four bars. Undo restores your last edit.</p>');
-    for (let i = 0; i < S.presetCount; i++) {
-      const score = S.preset(i), b = document.createElement('button');
-      b.className = 'option';
-      b.innerHTML = '<canvas class="mini" aria-hidden="true"></canvas><span><strong></strong><small></small></span>'
-        + '<svg><use href="#i-right"/></svg>';
-      ChimeStage.miniature(b.querySelector('canvas'), score);
-      b.querySelector('strong').textContent = score.name;
-      b.querySelector('small').textContent = S.VOICES[score.voice] + ' · ' + S.SCALES[score.scale].name + ' · ' + score.bpm + ' BPM';
-      b.onclick = () => { modal.close(); choose(i); };
-      $('modalBody').append(b);
+  function chooseScene(recent = false) {
+    const count = history.drafts.length;
+    dialog('Choose a scene', (count ? `
+      <div class="group scene-switch" role="group" aria-label="Scene collection">
+        <button id="starters">Starter scenes</button>
+        <button id="drafts">Recent drafts (${count})</button>
+      </div>` : '') + `
+      <div id="sceneList"></div>
+      <p id="sceneHint" class="small"></p>
+      <button id="clearDrafts" hidden>Clear recent drafts</button>`);
+    function show(drafts) {
+      if (count) {
+        $('starters').setAttribute('aria-pressed', !drafts);
+        $('drafts').setAttribute('aria-pressed', drafts);
+      }
+      $('clearDrafts').hidden = !drafts;
+      $('sceneHint').textContent = saveWarning ? 'Drafts stay in this tab only. ' + saveWarning
+        : drafts ? 'Up to ' + M.MAX_DRAFTS + ' drafts, newest first. Only in this browser.'
+          : 'When you switch scenes, your edits move to Recent drafts.';
+      const list = $('sceneList');
+      list.replaceChildren();
+      for (let i = 0; i < (drafts ? count : S.presetCount); i++) {
+        const { score, origin } = drafts ? history.drafts[i] : { score: S.preset(i) };
+        const b = document.createElement('button');
+        b.className = 'option';
+        b.innerHTML = '<canvas class="mini" aria-hidden="true"></canvas><span><strong></strong><small></small></span>'
+          + '<svg><use href="#i-right"/></svg>';
+        ChimeStage.miniature(b.querySelector('canvas'), score);
+        b.querySelector('strong').textContent = score.name;
+        const details = S.VOICES[score.voice] + ' · ' + S.SCALES[score.scale].name + ' · ' + score.bpm + ' BPM';
+        b.querySelector('small').textContent = details;
+        if (drafts) b.setAttribute('aria-label', score.name + ' ' + details + ', draft ' + (i + 1) + ' of ' + count);
+        b.onclick = () => { modal.close(); changeScene(score, origin); };
+        list.append(b);
+      }
     }
-  };
+    if (count) {
+      $('starters').onclick = () => show(false);
+      $('drafts').onclick = () => show(true);
+      $('clearDrafts').onclick = () => {
+        dialog('Clear recent drafts?', `
+          <p>This removes all recent drafts from this browser. Your current scene and saved files stay intact.</p>
+          <div class="group"><button id="cancelClear">Cancel</button><button id="confirmClear">Clear drafts</button></div>`);
+        $('cancelClear').onclick = () => chooseScene(true);
+        $('confirmClear').onclick = () => {
+          history.drafts = [];
+          save();
+          modal.close();
+          toast(saveWarning ? 'Cleared in this tab only. ' + saveWarning : 'Recent drafts cleared.');
+        };
+      };
+    }
+    show(recent);
+  }
+  $('scene').onclick = () => chooseScene();
   $('guide').onclick = () => dialog('Play with gravity', `
     <div class="tips">
       <p><strong>01 · Play</strong> starts a four-bar loop. Each marble makes a note when it hits a string. Drag across the strip at the bottom to pick up at any moment.</p>
@@ -449,7 +498,7 @@
       Ctrl / Cmd + Z: undo · Add Shift to redo · Esc: cancel</p>
       <p>For keyboard editing, insert a string or drop in Selection. Choose an object, then Position. Use arrows to move it, or Shift + arrows to move a string’s second end.</p>
     </div>
-    <p class="small">Autosave uses only this browser, when available. Save a score file to keep your own copy.</p>`);
+    <p class="small">Click the scene title for Recent drafts after switching, clearing or resetting a custom scene. Save a .chime file to keep a permanent copy.</p>`);
 
   function download(data, mime, extension) {
     const name = history.score.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
@@ -533,7 +582,7 @@
       try {
         const parsed = S.decode(value.trim().split(fragment).at(-1));
         modal.close(); changeScene(parsed);
-        toast('Score opened.');
+        toast(saveWarning || 'Score opened.');
       } catch (error) { message.textContent = error.message; }
     }
     $('loadCode').onclick = () => load($('pasteCode').value);
